@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const $ = (id) => document.getElementById(id);
 const V3 = THREE.Vector3;
 const DEBUG = /debug/.test(location.hash);
-const BUILD = '20261210-1820';
+const BUILD = '20261210-1900';
 const tickers = [];
 const colliders = []; // solid things for the walk-around mode: {x, z, r}
 
@@ -32,6 +32,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled = true; // used to take the slice out of the cake
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -524,6 +525,55 @@ const knife = new THREE.Group();
 const cutMat = new THREE.MeshStandardMaterial({ color: 0xcfc3b4, roughness: 0.8 });
 const cuts = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.0035, 0.004, 0.07), cutMat); m.geometry.translate(0, 0, 0.035); m.visible = false; scene.add(m); return m; });
 
+// ---------- the cake slice ----------
+// The wedge sits on his right between two candles (candles are at 18, 90, 162, 234, 306 degrees).
+// Angles are measured on the cake top: direction (cos a, 0, -sin a) from the centre.
+const SL = { a1: THREE.MathUtils.degToRad(177), a2: THREE.MathUtils.degToRad(219), R: 0.07, y0: 0.34, y1: 0.408, out: 0.042 };
+const sliceDir = (a) => new V3(Math.cos(a), 0, -Math.sin(a));
+const cakeMats = [];
+const spongeTex = (() => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
+  // v=0 bottom .. v=1 top: fondant skin, sponge, cream, sponge, cream, sponge, fondant top
+  const bands = [[0, 0.05, '#fbf7f2'], [0.05, 0.3, '#f2d49b'], [0.3, 0.38, '#fffaf0'], [0.38, 0.62, '#f2d49b'], [0.62, 0.7, '#fffaf0'], [0.7, 0.93, '#f2d49b'], [0.93, 1, '#fbf7f2']];
+  for (const [a, b, col] of bands) { g.fillStyle = col; g.fillRect(0, (1 - b) * 128, 128, (b - a) * 128 + 1); }
+  for (let i = 0; i < 700; i++) { const y = rnd(); const inSponge = bands.some(([a, b, col]) => col === '#f2d49b' && y > a + 0.02 && y < b - 0.02); if (!inSponge) continue;
+    g.fillStyle = rnd() < 0.5 ? 'rgba(200,150,80,.45)' : 'rgba(255,240,200,.6)'; g.beginPath(); g.arc(rnd() * 128, (1 - y) * 128, rr(0.6, 1.6), 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const spongeMat = new THREE.MeshStandardMaterial({ map: spongeTex, roughness: 0.9, side: THREE.DoubleSide });
+function cutFace(a) { // vertical face from the centre to the rim along angle a
+  const d = sliceDir(a), g = new THREE.BufferGeometry(), R = SL.R;
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, SL.y0, 0, d.x * R, SL.y0, d.z * R, d.x * R, SL.y1, d.z * R, 0, SL.y1, 0], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); return g;
+}
+const sliceGroup = new THREE.Group(); sliceGroup.position.set(CAKE_C.x, 0, CAKE_C.z); sliceGroup.visible = false; scene.add(sliceGroup);
+const gapFaces = new THREE.Group(); gapFaces.position.copy(sliceGroup.position); gapFaces.visible = false; scene.add(gapFaces);
+gapFaces.add(new THREE.Mesh(cutFace(SL.a1), spongeMat), new THREE.Mesh(cutFace(SL.a2), spongeMat));
+let wedge = null;
+function buildWedge() { // called once the cake's own materials are known, so the slice matches the cake exactly
+  const byName = (n) => cakeMats.find((mm) => mm.name === n);
+  const fond = byName('Cake_Fondant'), drip = byName('Cake_BlueDrip'), pearl = byName('Cake_Pearl');
+  const w = new THREE.Group(), th = SL.a2 - SL.a1, start = Math.PI / 2 + SL.a1; // CylinderGeometry measures from +z toward +x
+  const side = new THREE.Mesh(new THREE.CylinderGeometry(SL.R, SL.R, SL.y1 - SL.y0, 24, 1, false, start, th), fond.clone()); side.position.y = (SL.y0 + SL.y1) / 2;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0745, 0.0745, 0.016, 24, 1, true, start, th), drip.clone()); band.position.y = 0.399;
+  const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.004, 24, 1, false, start, th), drip.clone()); lip.position.y = 0.408;
+  w.add(side, band, lip);
+  for (let i = 0; i < 5; i++) { const a = SL.a1 + (th * (i + 0.5)) / 5, d = sliceDir(a); const p = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 12, 8), pearl.clone()); p.position.set(d.x * 0.0755, 0.346, d.z * 0.0755); w.add(p); }
+  w.add(new THREE.Mesh(cutFace(SL.a1), spongeMat), new THREE.Mesh(cutFace(SL.a2), spongeMat));
+  w.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material !== spongeMat) o.material.clippingPlanes = []; } });
+  sliceGroup.add(w); wedge = w;
+}
+// two planes through the cake's centre: the cake is hidden only where it is behind both, which is exactly the wedge
+const slicePlanes = (() => {
+  const C = new V3(CAKE_C.x, 0, CAKE_C.z), t = (a) => new V3(-Math.sin(a), 0, -Math.cos(a));
+  const n1 = t(SL.a1).negate(), n2 = t(SL.a2);
+  return [new THREE.Plane(n1, -n1.dot(C)), new THREE.Plane(n2, -n2.dot(C))];
+})();
+function setSliced(on) {
+  for (const mm of cakeMats) { mm.clippingPlanes = on ? slicePlanes : []; mm.clipIntersection = true; mm.needsUpdate = true; }
+  sliceGroup.visible = gapFaces.visible = on; sliceGroup.position.set(CAKE_C.x, 0, CAKE_C.z);
+}
+
 // ---------- music box ----------
 const music = {
   ctx: null, master: null, on: true, timer: null,
@@ -607,6 +657,7 @@ async function init() {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true;
     if (/BirthdayText/i.test(o.name) || (o.parent && /BirthdayText/i.test(o.parent.name))) texts.push(o);
+    if (/^Cake_(Fondant|BlueDrip|Pearl)$/.test(o.material.name)) { o.material = o.material.clone(); o.material.name = o.material.name; cakeMats.push(o.material); }
     if (/ArchPanel/i.test(o.name) || (o.parent && /ArchPanel/i.test(o.parent.name))) { o.material = o.material.clone(); o.material.color.set(0x1440a6); o.material.roughness = 0.85; o.material.envMapIntensity = 0.2; }
   });
   texts.forEach((o) => {
@@ -616,6 +667,7 @@ async function init() {
     sh.renderOrder = -0.5; o.parent.add(sh);
   });
   scene.add(arch);
+  buildWedge();
   { const bb = new THREE.Box3(); arch.updateMatrixWorld(true);
     arch.traverse((o) => { if (!o.isMesh) return; let p = o, stand = false; while (p) { if (/CakeStand/i.test(p.name)) stand = true; p = p.parent; } if (!stand) bb.expandByObject(o); });
     archBox = { x0: bb.min.x - 0.15, x1: bb.max.x + 0.15, z0: bb.min.z - 0.15, z1: bb.max.z + 0.1 }; }
@@ -747,7 +799,7 @@ function resetShow() {
   dai.position.set(x0, 0, 0); dai.rotation.set(0, Math.PI / 2, 0);
   actions.walk.reset().play(); setMouth(0);
   flames.forEach((f) => { f.out = false; f.life = 1; f.g.visible = true; f.g.scale.setScalar(1); f.g.quaternion.identity(); });
-  candleLight.intensity = CL; knife.visible = false; cuts.forEach((c) => { c.visible = false; c.scale.set(1, 1, 0.01); }); clearConfetti();
+  candleLight.intensity = CL; knife.visible = false; cuts.forEach((c) => { c.visible = false; c.scale.set(1, 1, 0.01); }); setSliced(false); clearConfetti();
   [breath, smoke, spark].forEach((a) => a.forEach((p) => { p.life = 0; p.s.visible = false; }));
 }
 function setPhase(p) { phase = p; pt = 0; flags.clear();
@@ -836,13 +888,18 @@ function update(dt, t) {
   } else if (phase === 'cut') {
     if (pt > 0.36 && once('knife')) { knife.visible = true; knife.updateMatrixWorld(true); sparkle(knife.userData.tip.getWorldPosition(new V3()), 16, 0.06); }
     // the slice runs from frame 10 to 21 of the clip: the cut line grows from where the blade enters to where it is now
-    if (pt > 0.4 && pt < 0.9) {
-      const tip = knife.userData.tip.getWorldPosition(new V3()); tip.y = CAKE_C.y + 0.002;
-      const off = new V3(tip.x - CAKE_C.x, 0, tip.z - CAKE_C.z); if (off.length() > 0.068) off.setLength(0.068); tip.set(CAKE_C.x + off.x, tip.y, CAKE_C.z + off.z);
-      const c = cuts[0];
-      if (once('cut0')) { c.userData.a = tip.clone(); c.visible = true; sparkle(knife.userData.tip.getWorldPosition(new V3()), 8, 0.03); }
-      const a = c.userData.a, d = tip.clone().sub(a), L = Math.max(0.002, d.length());
-      c.position.copy(a); c.rotation.set(0, Math.atan2(d.x, d.z), 0); c.scale.set(1, 1, Math.max(c.scale.z, L / 0.07));
+    // his sawing makes the two cuts of the slice: each mark grows from the centre to the rim along a slice edge
+    [[0.4, 0.66, SL.a1], [0.66, 0.92, SL.a2]].forEach(([t0, t1, a], i) => {
+      if (pt < t0) return;
+      const c = cuts[i];
+      if (once('cut' + i)) { c.visible = true; c.position.set(CAKE_C.x, CAKE_C.y + 0.002, CAKE_C.z); const d = sliceDir(a); c.rotation.set(0, Math.atan2(d.x, d.z), 0); sparkle(knife.userData.tip.getWorldPosition(new V3()), 8, 0.03); }
+      c.scale.set(1, 1, Math.max(0.01, Math.min(1, (pt - t0) / (t1 - t0))));
+    });
+    // the slice slides out onto the plate
+    if (pt > 2.35) {
+      if (once('slice')) { setSliced(true); cuts.forEach((c) => (c.visible = false)); }
+      const k = smooth(2.35, 3.15, pt), d = sliceDir((SL.a1 + SL.a2) / 2);
+      sliceGroup.position.set(CAKE_C.x + d.x * SL.out * k, Math.sin(Math.PI * k) * 0.006, CAKE_C.z + d.z * SL.out * k);
     }
     if (pt > 2.25 && once('knifeoff')) { sparkle(knife.userData.tip.getWorldPosition(new V3()), 12, 0.05); knife.visible = false; }
     if (pt > 2.45 && once('yay')) { fwVolley(5, 1.4); burst(new V3(-0.6, 1.1, -0.2), 110, 0.85); burst(new V3(0.6, 1.1, -0.2), 110, 0.85); }
