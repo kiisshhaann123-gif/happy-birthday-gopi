@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Happy Birthday Dai</title>
+<meta name="claude:search" content="An interactive 3D birthday surprise set in a Japanese cherry-blossom garden. A cartoon character walks, runs and flips to a blue balloon arch, then the viewer taps to make him blow out the candles before he cuts the cake. Soft music-box tune, falling sakura petals and confetti.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tender, celebratory, a gift opened on a phone
+   IDEA: a hanami picnic stage; the 3D garden is the whole page, UI floats like paper cards
+   PICTURE: full-screen WebGL garden with sakura, koi pond, red bridge, balloon arch
+   COLOUR and TYPE: sakura pink, deep indigo ink, warm gold; Great Vibes script + Zen Maru Gothic
+   LAYOUT: canvas fills the screen; one card or one button at a time, centred, safe-area aware */
+:root{--pink:#f6c3d4;--ink:#1d2350;--gold:#d9a441;--paper:rgba(255,250,247,.86)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#3b3150;font:16px/1.5 "Zen Maru Gothic",system-ui,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation}
+button{font:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.layer{position:fixed;inset:0;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));pointer-events:none;transition:opacity .8s ease}
+.layer.off{opacity:0;visibility:hidden}
+.card{pointer-events:auto;background:var(--paper);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:28px;padding:34px 30px 28px;width:min(420px,100%);text-align:center;box-shadow:0 24px 60px rgba(60,20,40,.22)}
+.script{font-family:"Great Vibes",cursive;font-weight:400;color:#b7802a;line-height:1.05;margin:0;text-wrap:balance}
+.card h1{font-size:clamp(40px,11vw,52px)}
+.card p{margin:12px 0 22px;font-size:16px;color:#4a4f72}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 30px;border-radius:999px;background:var(--ink);color:#fff;font-weight:700;font-size:17px;box-shadow:0 10px 24px rgba(29,35,80,.3);transition:transform .2s}
+.btn:active{transform:scale(.96)}
+.btn[disabled]{opacity:.45;cursor:default}
+.bar{height:6px;border-radius:6px;background:rgba(29,35,80,.12);overflow:hidden;margin:0 auto 18px;width:70%}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f39ab8,var(--gold));transition:width .3s}
+.load{font-size:13px;color:#6b6f8c;margin:-8px 0 16px}
+</style>
+<div class="layer" id="start">
+  <div class="card">
+    <h1 class="script">A little surprise for Dai</h1>
+    <p>Turn your sound on and enjoy a walk through the sakura garden.</p>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="load" id="loadtxt">Getting the garden ready…</div>
+    <button class="btn" id="go" disabled>Tap to start</button>
+  </div>
+</div>
+
+<style>
+.prompt{position:fixed;left:50%;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));transform:translateX(-50%);pointer-events:auto;transition:opacity .6s}
+.prompt.off{opacity:0;visibility:hidden}
+.prompt .btn{background:#fff;color:var(--ink);font-size:17px;box-shadow:0 12px 30px rgba(60,20,40,.25)}
+.prompt .btn::after{content:"";position:absolute;inset:-6px;border-radius:999px;border:2px solid rgba(255,255,255,.8);animation:ring 1.6s ease-out infinite}
+.prompt .btn{position:relative}
+@keyframes ring{from{transform:scale(.92);opacity:1}to{transform:scale(1.18);opacity:0}}
+</style>
+<div class="prompt off" id="blowWrap"><button class="btn" id="blow">Tap to blow out the candles</button></div>
+
+<style>
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.snd,.replay,.explore{position:fixed;right:max(14px,env(safe-area-inset-right));width:46px;height:46px;border-radius:50%;background:var(--paper);color:var(--ink);font-weight:700;font-size:13px;box-shadow:0 6px 16px rgba(60,20,40,.18);pointer-events:auto;transition:opacity .6s}
+.snd{top:max(14px,env(safe-area-inset-top))}
+.replay{top:calc(max(14px,env(safe-area-inset-top)) + 56px);font-size:22px;line-height:46px;padding:0}
+.explore{top:calc(max(14px,env(safe-area-inset-top)) + 112px);font-size:21px;line-height:46px;padding:0}
+.explore.on{background:var(--ink);color:#fff}
+.snd.off,.replay.off,.explore.off{opacity:0;visibility:hidden}
+.err{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;background:#3b3150}
+/* envelope in the bottom-right corner */
+.env{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,calc(env(safe-area-inset-bottom) + 10px));width:86px;height:58px;padding:0;background:none;pointer-events:auto;transition:opacity .8s,transform .8s}
+.env.off{opacity:0;visibility:hidden;transform:translateY(20px)}
+.env .bd{position:absolute;inset:0;border-radius:6px;background:linear-gradient(#fff6ea,#f3e2c8);box-shadow:0 0 0 1px rgba(150,100,60,.25)}
+.env .fl{position:absolute;left:0;right:0;top:0;height:62%;background:linear-gradient(#f8ead5,#ecd6b5);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;transition:transform .6s}
+.env .sl{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#5f8cf0,#163a9c);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.env{transform-origin:bottom right;filter:drop-shadow(0 4px 10px rgba(20,10,30,.35))}
+.env:not(.off):not(.open){animation:flick 1.8s infinite}
+@keyframes flick{0%,100%{transform:scale(1)}10%{transform:scale(1.14)}18%{transform:scale(.95)}28%{transform:scale(1.1)}40%{transform:scale(1)}52%{transform:scale(1.16)}60%{transform:scale(.97)}74%{transform:scale(1.06)}86%{transform:scale(.99)}}
+.env.open .fl{transform:scaleY(-1)}
+/* the letter that slides out */
+.letter{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(max(18px,calc(env(safe-area-inset-bottom) + 10px)) + 70px);width:min(330px,calc(100vw - 36px));padding:22px 22px 18px;border-radius:14px;background:linear-gradient(#fffaf2,#f7ead6);color:#4a2e1f;box-shadow:0 18px 50px rgba(20,10,30,.45);pointer-events:auto;transform-origin:bottom right;transition:opacity .5s,transform .6s cubic-bezier(.2,1.2,.4,1)}
+.letter.off{opacity:0;visibility:hidden;transform:translateY(30px) scale(.6)}
+.letter p{margin:0 0 6px;font-family:"Great Vibes",cursive;font-size:clamp(24px,7vw,30px);line-height:1.2;text-wrap:balance}
+.letter p:first-child{color:#b23a22}
+.letter .x{position:absolute;top:6px;right:8px;width:34px;height:34px;border-radius:50%;background:none;color:#8a6a52;font-size:22px;line-height:34px;padding:0}
+</style>
+<div class="letter off" id="letter" role="dialog" aria-label="Birthday message">
+  <button class="x" id="closeLetter" aria-label="Close message">×</button>
+  <p>Wishing you happiest birthday brother!</p>
+  <p>Always stay bright like candles.</p>
+  <p>Hope all your wishes come true.</p>
+  <p>Enjoy the day.</p>
+</div>
+<button class="env off" id="env" aria-label="Open your birthday message"><span class="bd"></span><span class="fl"></span><span class="sl"></span></button>
+<button class="replay off" id="again" aria-label="Watch again">↺</button>
+<button class="explore off" id="explore" aria-label="Walk Dai around the garden">🚶</button>
+<style>
+.joy{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:max(26px,calc(env(safe-area-inset-bottom) + 16px));width:116px;height:116px;border-radius:50%;background:rgba(255,250,247,.22);box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);pointer-events:auto;touch-action:none;transition:opacity .5s}
+.joy i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(255,250,247,.9);box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.joy.off,.exhint.off{opacity:0;visibility:hidden}
+.exhint{position:fixed;left:50%;top:max(18px,env(safe-area-inset-top));transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(20,14,40,.6);color:#fff;font-size:14px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+canvas{touch-action:none}
+</style>
+<div class="joy off" id="joy" aria-label="Walk joystick"><i></i></div>
+<div class="exhint off" id="exhint">Drag to look around · joystick or W A S D to walk</div>
+<button class="snd off" id="snd" aria-label="Mute music">ON</button>
+<div class="err" id="err"><div class="card"><h1 class="script">Happy Birthday, Dai!</h1><p id="errtxt">This surprise needs a browser with 3D graphics turned on.</p></div></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module" src="main.js?v=20261210-1750"></script>
+</body>
+</html>
