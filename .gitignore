@@ -1,0 +1,15 @@
+# Only the website goes on GitHub: index.html, main.js, dai_glb.js, arch_glb.js (+ README.md)
+
+# Blender working files and backups
+*.blend
+*.blend1
+
+# raw and intermediate models (the page loads dai_glb.js and arch_glb.js)
+*.glb
+
+# textures, renders and helper data
+*.png
+lid_mask.json
+
+# Mac clutter
+.DS_Store
