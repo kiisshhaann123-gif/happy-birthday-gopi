@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const $ = (id) => document.getElementById(id);
 const V3 = THREE.Vector3;
 const DEBUG = /debug/.test(location.hash);
-const BUILD = '20261210-1750';
+const BUILD = '20261210-1820';
 const tickers = [];
 const colliders = []; // solid things for the walk-around mode: {x, z, r}
 
@@ -647,7 +647,7 @@ async function init() {
 let archBox = null;
 const POND = { x: -5.0, z: -2.3, rx: 1.45 * 1.5, rz: 1.5 };
 const ME = 0.15; // Dai's body radius for bumping into things
-const ex = { yaw: 0, pitch: 0.32, dist: 2.3, keys: new Set(), joy: { x: 0, y: 0 }, drag: null, mode: 'idle', face: 0 };
+const ex = { yaw: 0, pitch: 0.32, dist: 2.3, keys: new Set(), joy: { x: 0, y: 0 }, drag: null, mode: 'idle', face: 0, lastDrag: -10 };
 function resolveWalk(p) {
   p.x = Math.min(7, Math.max(-14, p.x)); p.z = Math.min(6.5, Math.max(-5.2, p.z));
   for (let k = 0; k < 2; k++) {
@@ -707,7 +707,8 @@ function tickExplore(dt) {
     p.y += ((Math.abs(p.z - BRIDGE.z) <= BRIDGE.half + 0.001 ? bridgeY(p.x) : 0) - p.y) * damp(18, dt);
     // camera slowly swings behind him while he moves
     const behind = Math.atan2(-mx, -mz); let dY = behind - ex.yaw; dY = Math.atan2(Math.sin(dY), Math.cos(dY));
-    if (!ex.drag) ex.yaw += dY * damp(0.8, dt) * Math.min(1, mag);
+    // only drift back behind him when you haven't swiped for a while, so a swipe while walking/running sticks
+    if (!ex.drag && elapsed - ex.lastDrag > 2.5) ex.yaw += dY * damp(0.5, dt) * Math.min(1, mag);
   }
   const tgt = new V3(p.x, 0.55, p.z);
   const cp = Math.cos(ex.pitch);
@@ -920,7 +921,7 @@ cv.addEventListener('pointermove', (e) => {
   if (!ex.drag || e.pointerId !== ex.drag.id) return;
   const k = 3.2 / Math.max(innerWidth, innerHeight);
   ex.yaw -= (e.clientX - ex.drag.x) * k; ex.pitch = Math.max(0.05, Math.min(1.1, ex.pitch + (e.clientY - ex.drag.y) * k));
-  ex.drag.x = e.clientX; ex.drag.y = e.clientY;
+  ex.drag.x = e.clientX; ex.drag.y = e.clientY; ex.lastDrag = elapsed;
 });
 const endDrag = (e) => { if (ex.drag && e.pointerId === ex.drag.id) ex.drag = null; };
 cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
@@ -939,6 +940,8 @@ cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', 
 }
 addEventListener('keydown', (e) => { if (phase !== 'explore') return; const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { ex.keys.add(k); e.preventDefault(); } });
 addEventListener('keyup', (e) => ex.keys.delete(e.key.toLowerCase()));
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (phase === 'explore') e.preventDefault(); }, { passive: false });
 addEventListener('blur', () => ex.keys.clear());
 $('again').addEventListener('click', (e) => { e.stopPropagation(); hideNote(); setPhase('walk'); });
 $('env').addEventListener('click', (e) => { e.stopPropagation(); const open = !$('env').classList.contains('open'); $('env').classList.toggle('open', open); $('letter').classList.toggle('off', !open); });

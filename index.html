@@ -27,6 +27,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <style>
 .layer{position:fixed;inset:0;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));pointer-events:none;transition:opacity .8s ease}
 .layer.off{opacity:0;visibility:hidden}
+/* keep the garden hidden until "Tap to start": heavy blur + dusk tint behind the start card */
+#start{background:rgba(28,18,48,.45);-webkit-backdrop-filter:blur(28px) saturate(1.1);backdrop-filter:blur(28px) saturate(1.1);transition:opacity 1.2s ease}
 .card{pointer-events:auto;background:var(--paper);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:28px;padding:34px 30px 28px;width:min(420px,100%);text-align:center;box-shadow:0 24px 60px rgba(60,20,40,.22)}
 .script{font-family:"Great Vibes",cursive;font-weight:400;color:#b7802a;line-height:1.05;margin:0;text-wrap:balance}
 .card h1{font-size:clamp(40px,11vw,52px)}
@@ -99,7 +101,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .joy i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(255,250,247,.9);box-shadow:0 4px 12px rgba(0,0,0,.25)}
 .joy.off,.exhint.off{opacity:0;visibility:hidden}
 .exhint{position:fixed;left:50%;top:max(18px,env(safe-area-inset-top));transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(20,14,40,.6);color:#fff;font-size:14px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
-canvas{touch-action:none}
+html,body,canvas,.joy{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{overscroll-behavior:none}
 </style>
 <div class="joy off" id="joy" aria-label="Walk joystick"><i></i></div>
 <div class="exhint off" id="exhint">Drag to look around · joystick or W A S D to walk</div>
@@ -109,6 +112,6 @@ canvas{touch-action:none}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="main.js?v=20261210-1750"></script>
+<script type="module" src="main.js?v=20261210-1820"></script>
 </body>
 </html>
