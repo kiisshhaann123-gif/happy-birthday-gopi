@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const $ = (id) => document.getElementById(id);
 const V3 = THREE.Vector3;
 const DEBUG = /debug/.test(location.hash);
-const BUILD = '20261211-1110';
+const BUILD = '20261211-1805';
 const tickers = [];
 const colliders = []; // solid things for the walk-around mode: {x, z, r}
 
@@ -1159,11 +1159,11 @@ function startEat(key) {
   ex.mode = 'eat'; if (eat.src && eat.src.seller) sellerGoTo(eat.src.seller, STALLS.indexOf(eat.src));
 }
 function serveTick(dt) { // the seller comes to this stall if needed, takes the food from the station and hands it over (barbecue: straight off the grill)
-  const s = eat.src, sl = s && s.seller;
+  const s = eat.src, sl = s && s.seller, T = eat.t;
   handBone.updateWorldMatrix(true, false); const hand = handBone.localToWorld(FOOD_LOCAL.clone());
   if (sl) {
     if (sl.state === 'move' || sl.at !== STALLS.indexOf(s)) { eat.t = 0; eat.food.visible = false; return false; } // wait for the seller to walk over
-    const T = eat.t; sl.serveT = T;
+    sl.serveT = T;
     s.station.group.updateMatrixWorld(); const pick = s.station.group.localToWorld(s.station.pick.clone());
     if (s.station.lid) { const k = T > 0.25 && T < 1.0 ? Math.sin(Math.PI * (T - 0.25) / 0.75) : 0; s.station.lid.rotation.z = k * 0.9; }
     if (T > 0.3 && !eat.puffed) { eat.puffed = true; puff(pick.clone().add(new V3(0, 0.04, 0)), s.station.lid ? 7 : 3, s.station.lid ? 1.3 : 0.7); }
@@ -1651,7 +1651,8 @@ function frame(dt, draw = true) {
   if (!perfDone && phase !== 'intro') { perfT += dt; perfN++; if (perfN > 90) { perfDone = true; if (perfT / perfN > 0.03 && pixelRatio > 1) { pixelRatio = 1; renderer.setPixelRatio(1); fwScale(); } } }
 }
 camPos.copy(camera.position);
-if (!DEBUG || !/still/.test(location.hash)) renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 0.05)));
+let frameErr = 0;
+if (!DEBUG || !/still/.test(location.hash)) renderer.setAnimationLoop(() => { try { frame(Math.min(clock.getDelta(), 0.05)); } catch (e) { if (frameErr++ < 3) console.error('frame error', e); } });
 
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); fwScale(); });
 
