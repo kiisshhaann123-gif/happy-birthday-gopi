@@ -62,11 +62,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
 <style>
 .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.snd,.replay,.explore{position:fixed;right:max(14px,env(safe-area-inset-right));width:46px;height:46px;border-radius:50%;background:var(--paper);color:var(--ink);font-weight:700;font-size:13px;box-shadow:0 6px 16px rgba(60,20,40,.18);pointer-events:auto;transition:opacity .6s}
+.snd,.replay{position:fixed;right:max(14px,env(safe-area-inset-right));width:46px;height:46px;border-radius:50%;background:var(--paper);color:var(--ink);font-weight:700;font-size:13px;box-shadow:0 6px 16px rgba(60,20,40,.18);pointer-events:auto;transition:opacity .6s}
 .snd{top:max(14px,env(safe-area-inset-top))}
 .replay{top:calc(max(14px,env(safe-area-inset-top)) + 56px);font-size:22px;line-height:46px;padding:0}
-.explore{top:calc(max(14px,env(safe-area-inset-top)) + 112px);font-size:21px;line-height:46px;padding:0}
-.explore.on{background:var(--ink);color:#fff}
+.explore{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:12px 20px 12px 16px;border-radius:999px;background:var(--paper);color:var(--ink);font-weight:700;font-size:16px;white-space:nowrap;box-shadow:0 8px 22px rgba(20,10,40,.35);pointer-events:auto;transition:opacity .6s}
+.explore .ic{font-size:22px;line-height:1}
+.explore:not(.off):not(.on){animation:nudge 2.4s ease-in-out infinite}
+@keyframes nudge{0%,70%,100%{transform:translateX(-50%) scale(1)}80%{transform:translateX(-50%) scale(1.09)}90%{transform:translateX(-50%) scale(.98)}}
+.explore.on{background:var(--ink);color:#fff;padding:10px 16px;font-size:14px}
 .snd.off,.replay.off,.explore.off{opacity:0;visibility:hidden}
 .err{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;background:#3b3150}
 /* envelope in the bottom-right corner */
@@ -95,15 +98,25 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 </div>
 <button class="env off" id="env" aria-label="Open your birthday message"><span class="bd"></span><span class="fl"></span><span class="sl"></span></button>
 <button class="replay off" id="again" aria-label="Watch again">↺</button>
-<button class="explore off" id="explore" aria-label="Walk Dai around the garden">🚶</button>
+<button class="explore off" id="explore" aria-label="Walk Gopi around the garden"><span class="ic">🚶</span><span class="lb">Walk around</span></button>
 <style>
 .joy{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:max(26px,calc(env(safe-area-inset-bottom) + 16px));width:116px;height:116px;border-radius:50%;background:rgba(255,250,247,.22);box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);pointer-events:auto;touch-action:none;transition:opacity .5s}
 .joy i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(255,250,247,.9);box-shadow:0 4px 12px rgba(0,0,0,.25)}
 .joy.off,.exhint.off{opacity:0;visibility:hidden}
-.exhint{position:fixed;left:50%;top:max(18px,env(safe-area-inset-top));transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(20,14,40,.6);color:#fff;font-size:14px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+.exhint{position:fixed;left:50%;top:calc(max(16px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(20,14,40,.6);color:#fff;font-size:14px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
 html,body,canvas,.joy{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{overscroll-behavior:none}
 </style>
+<style>
+.menu{position:fixed;left:50%;bottom:calc(max(26px,env(safe-area-inset-bottom)) + 140px);transform:translateX(-50%);width:min(300px,calc(100vw - 40px));padding:14px 14px 10px;border-radius:18px;background:rgba(255,250,244,.96);color:#3a2a22;box-shadow:0 14px 36px rgba(20,10,40,.4);pointer-events:auto;transition:opacity .3s,transform .3s}
+.menu.off{opacity:0;visibility:hidden;transform:translate(-50%,12px)}
+.menu h3{margin:0 0 8px;font-size:16px;text-align:center}
+.menu .items{display:flex;flex-direction:column;gap:6px}
+.menu .items button{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#fff;color:#3a2a22;font-size:15px;font-weight:600;text-align:left;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.menu .items .e{font-size:22px}
+.menu p{margin:8px 0 0;font-size:12px;text-align:center;opacity:.7}
+</style>
+<div class="menu off" id="menu" role="dialog" aria-label="Food menu"><h3></h3><div class="items"></div><p>Tap something to eat it</p></div>
 <div class="joy off" id="joy" aria-label="Walk joystick"><i></i></div>
 <div class="exhint off" id="exhint">Drag to look around · joystick or W A S D to walk</div>
 <button class="snd off" id="snd" aria-label="Mute music">ON</button>
@@ -112,6 +125,6 @@ html,body{overscroll-behavior:none}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="main.js?v=20261210-1900"></script>
+<script type="module" src="main.js?v=20261211-1110"></script>
 </body>
 </html>
